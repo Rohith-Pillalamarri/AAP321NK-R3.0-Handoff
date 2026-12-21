@@ -1,4 +1,4 @@
-# aap321nk-handoff — cold-boot mainline OpenWrt on a Nokia/Airtel AAP321NK IDU
+# AAP321NK-R3.0-Handoff — cold-boot mainline OpenWrt on a Nokia/Airtel AAP321NK IDU
 
 The AAP321NK (Nokia, Airtel-branded 5G FWA indoor unit, Qualcomm IPQ5018) has fused secure boot:
 SBL1 verifies QSEE/DEVCFG/APPSBL, U-Boot only autoboots the RSA-signed vendor image, and the
