@@ -58,7 +58,7 @@ fi
 rm -f $KEY $BKEY
 
 # ---- fire ----
-for f in owrt_Image owrt_mem.dtb desc_blob.bin pty_owrt2.ko; do [ -e /tmp/$f ] || ln -sf $K/$f /tmp/$f; done
+[ -x "$K/idu_guard" ] || { log "kit missing idu_guard - skipping"; exit 0; }
 # Park the secondaries - but ONLY if one is actually running.  A core the 32-bit kernel
 # CPU_OFFs can never be revived by mainline's AArch64 PSCI (you get SMP=1), while a core left
 # *running* across the switch executes garbage, so an online core must be parked.  With
@@ -75,7 +75,7 @@ log "online cpus: $(cat /sys/devices/system/cpu/online)"; sleep 2
 sync; echo 3 > /proc/sys/vm/drop_caches
 touch $C/handoff.fired; sync
 log "firing (uptime=$(cut -d. -f1 /proc/uptime)s)"
-cd $K && ./idu_tool stage && ./idu_tool verify && ./idu_tool fire
+cd $K && ./idu_guard "$K" >>$LOG 2>&1
 log "fire returned rc=$? (stock continues)"
 rm -f $C/handoff.fired
 exit 0

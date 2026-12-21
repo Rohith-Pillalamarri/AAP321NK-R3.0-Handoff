@@ -1,6 +1,6 @@
 #!/bin/sh
 # Undo the stock half of the hand-off.  Keeps rootkeep (root+ssh) unless --purge is given.
-#   ssh root@192.168.1.1 'sh /tmp/kit/stock/uninstall.sh [--purge]'
+#   ssh root@<unit-ip> 'sh /tmp/stock/uninstall.sh [--purge]'
 set -u
 C=/configs
 PURGE=0

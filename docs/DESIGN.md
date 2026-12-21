@@ -67,17 +67,37 @@ Requirements outside the payload:
   the DTB must declare enough RAM: `/memory = <0x0 0x44000000 0x0 0x1c000000>` (448 MB).  The
   original port DTB's 80 MB produced `Kernel panic - not syncing: System is deadlocked on memory`.
 * **The command line must be inside the DTB.**  `bootargs-append` is a U-Boot concept; the TZ
-  path applies none of it, so `/chosen/bootargs` must already contain
-  `ubi.mtd=rootfs_1 root=/dev/ubiblock0_1 rootfstype=squashfs rootwait …`.
+  path applies none of it, so `/chosen/bootargs` must already contain the full line including the
+  slot token — `ubi.mtd=rootfs_1 root=/dev/ubiblock0_1 rootfstype=squashfs rootwait …` for slot B
+  (`kit/owrt_mem.dtb`) or `ubi.mtd=rootfs …` for slot A (`kit/owrt_mem.slotA.dtb`, used on
+  active-slot-B units such as `AAP321NK_R_3.0`).
 * **`/opt` must be readable when the hook runs**, and it is not mounted at S20 — hence the
   background waiter in `/etc/rc.local` that polls for `/opt/iduhandoff/handoff.sh`.
 
-**Staging is destructive by design.** `idu_tool stage` `pwrite()`s 13.8 MB at `0x44000000` and the
-DTB/descriptor at `0x48c00000`/`0x48d00000` — live RAM belonging to the vendor userspace.  That is
-why `stage`+`fire` are executed back-to-back (~1 s) from a **static** binary
-(`squashfs metadata cache goes bad → EIO → nothing on the rootfs can be executed any more`) and
-why a busy stock userspace occasionally dies during staging.  It does not matter: the SMC follows
-immediately, and if it does not, the box resets into stock.
+**Staging is destructive by design.** `idu_guard` (building on `idu_tool`'s addresses) `pwrite()`s
+13.8 MB at `0x44000000` and the DTB/descriptor at `0x48c00000`/`0x48d00000` — live RAM belonging
+to the vendor userspace.  Done naively, the allocator can hand freshly-freed page-cache pages to
+the staging process itself, so its own text gets overwritten mid-stage (observed: stage died with
+SIGSEGV/SIGILL before firing, and clobbered page cache left the kit unreadable).
+
+`idu_guard` makes that safe:
+
+1. it stops other user processes (`SIGSTOP`, thawed on failure), lowers `min_free_kbytes` for the
+   guard phase, drops caches, then maps and `mlock`s a **guard** mapping over almost all free RAM
+   filled with unique `(magic, index, nonce)` tags, followed by a **canary** mapping for the rest;
+2. it reads `/dev/mem` over the three destination ranges (read-only) and records which guard or
+   canary pages landed there; every destination page is now owned by the parent or is an
+   unreclaimable in-use page;
+3. it unmaps only guard pages **outside** the destination ranges, giving the child a safe pool;
+4. it copies itself to `/tmp`, forks and execs a fresh child that verifies none of its own pages
+   are inside the blast radius, stages from `$K/owrt_Image|owrt_mem.dtb|desc_blob.bin`, verifies
+   **every byte** by reading `/dev/mem` back, re-checks its own pagemap, and calls
+   `init_module()` on `pty_owrt2.ko`.  The parent blocks in `waitpid` holding guard+canary.
+
+If the SMC does not take over, the child exits, the parent restores `min_free_kbytes`, thaws the
+stock processes and returns non-zero, leaving stock running.  The whole stage+fire sequence is
+still executed back-to-back (~1 s) — the SMC follows immediately, and if it does not, the box
+resets or stock recovers.
 
 ## 4. The vehicle
 
@@ -89,8 +109,9 @@ carrier.  Building one against the vendor kernel is not possible; instead the un
   relocations, writes the payload into that window (164 B into a much larger function), rewrites
   every relocation that lands inside the window to `R_ARM_NONE` (the payload is position
   independent and calls nothing), and drops an 8-byte `mov r0,#0; bx lr` into `cleanup_module`.
-* `idu_tool fire` loads it with `finit_module()` from a file already copied to `/tmp` — the
-  module loader needs no compiler, no dependencies and no readable rootfs.
+* `idu_guard`'s child loads it with `init_module()` (and `idu_tool fire` can load it with
+  `finit_module()`) from a file in the kit — the module loader needs no compiler, no dependencies
+  and no readable rootfs.
 
 Unloading is impossible (the SMC does not return on success) and unnecessary: the stock kernel is
 about to stop existing.  On failure the module has already run and cannot be removed; the box

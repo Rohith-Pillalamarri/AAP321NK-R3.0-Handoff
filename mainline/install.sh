@@ -3,8 +3,8 @@
 # That counter is how the stock-side hook knows a hand-off landed (see docs/DESIGN.md).
 #
 # Run ON THE UNIT while MAINLINE OpenWrt is running:
-#   scp -O -r mainline root@192.168.1.1:/tmp/
-#   ssh root@192.168.1.1 'sh /tmp/mainline/install.sh /tmp'
+#   scp -O -r mainline root@<unit-ip>:/tmp/
+#   ssh root@<unit-ip> 'sh /tmp/mainline/install.sh /tmp'
 set -u
 SRC=${1:-/tmp}
 [ "$(uname -m)" = "aarch64" ] || echo "warning: $(uname -m) - this half belongs on mainline (aarch64)"
@@ -51,7 +51,7 @@ if [ -f "$SRC/identity/odcpe.conf" ]; then
 		/etc/init.d/odcpe-wan start
 		sleep 2
 		logread -e odcpe-wan 2>/dev/null | tail -3
-		echo "  (to also survive a mtd19 reflash, copy the same file to /mnt/cfg/odcpe.conf)"
+		echo "  (to also survive a target-slot reflash, copy the same file to /mnt/cfg/odcpe.conf)"
 	fi
 else
 	echo "no identity/odcpe.conf in $SRC - the 5G WAN stays unconfigured (see INSTALL.md)"

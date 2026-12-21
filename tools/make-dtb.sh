@@ -20,7 +20,12 @@
 #   ethernet@39c00000 and ethernet@39d00000     (mainline stmmac nodes; NOT vendor ess-switch)
 #   /chosen/bootargs  console=ttyMSM0,115200n8 earlycon loglevel=7 ubi.mtd=<slot> \
 #                     root=/dev/ubiblock0_1 rootfstype=squashfs rootwait swiotlb=1 coherent_pool=2M
-#   (slot B = rootfs_1 / mtd19, slot A = rootfs / mtd18 — that token is the ONLY difference)
+#   (slot B = rootfs_1 / mtd19, slot A = rootfs / mtd18 — that token is the ONLY difference
+#    between the two shipped blobs; patch the blob with `slotA`/`slotB`, never recompile)
+#   LED fix (both blobs): power-blue (GPIO12, color 3 -> blue:wan) and power-red (GPIO10,
+#                         color 1 -> red:lan); no legacy power-ppp/power-ephy nodes.
+#   Which slot? OpenWrt lives in the INACTIVE slot: active-slot-A units boot slot B
+#   (owrt_mem.dtb); active-slot-B units (e.g. AAP321NK_R_3.0) boot slot A (owrt_mem.slotA.dtb).
 set -eu
 CMD=${1:-check}; shift 2>/dev/null || true
 
@@ -31,9 +36,13 @@ check() {
 	grep -q 'ethernet@39c00000' "$f" || bad="no mainline ethernet@39c00000 node"
 	grep -q 'ethernet@39d00000' "$f" || bad="${bad:+$bad; }no mainline ethernet@39d00000 node"
 	grep -q 'ess-switch' "$f" && bad="${bad:+$bad; }has vendor ess-switch nodes"
+	grep -q 'power-blue' "$f" || bad="${bad:+$bad; }missing LED-fix node power-blue"
+	grep -q 'power-red' "$f" || bad="${bad:+$bad; }missing LED-fix node power-red"
+	grep -q 'power-ppp' "$f" && bad="${bad:+$bad; }has old LED node power-ppp (not LED-fixed)"
+	grep -q 'power-ephy' "$f" && bad="${bad:+$bad; }has old LED node power-ephy (not LED-fixed)"
 	if [ -n "$bad" ]; then
 		echo "$f: BAD — $bad"
-		echo "      a kernel booted with this DTB comes up with NO Ethernet (only \`lo\`)."
+		echo "      use the shipped LED-fixed mainline DTB (owrt_mem.dtb or owrt_mem.slotA.dtb)."
 		exit 1
 	fi
 	slot=$(strings -a "$f" | sed -n 's/.*ubi\.mtd=\(rootfs[_0-9]*\).*/\1/p' | head -1)

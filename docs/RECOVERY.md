@@ -31,10 +31,11 @@ Every later boot then stays in stock, whatever else is installed.  Re-arm with `
 
 If a fire hangs the TZ, the box watchdog-resets into stock and the hook disarms itself on the next
 boot (`AUTO-DISARM: last hand-off never reached mainline` in `/configs/handoff.log`).  It never
-loops.  Read the log — it names the reason:
+loops.  Read the log — it names the reason, and `idu_guard` prints detailed `[guard]`/`[fire]`
+lines there too:
 
 ```sh
-tail -20 /configs/handoff.log
+tail -30 /configs/handoff.log
 ```
 
 ## 4. No shell at all: the serial console
@@ -49,10 +50,12 @@ socat -d -d /dev/ttyUSB0,b115200,raw,echo=0 TCP-LISTEN:4600,reuseaddr,fork
 
 Then, in order:
 
-* **U-Boot prompt** — hit a key during the ribbon (`NOKIA >`), password `airtelroot12` → an
-  `IPQ5018#` prompt.  From there `bootipq` boots the signed vendor image by hand.  (Do **not**
-  expect `bootcmd`, `booti` or a UBI write of yours to autoboot: `bootcmd` is ignored, and the
-  `kernel` volume carries a rootfs signature block beside the kernel's.)
+* **U-Boot prompt** — hit a key during the ribbon (`NOKIA >`), enter the bootloader using the
+  unit's own bootloader password (`en` unlocks the prompt; the password is per-unit/firmware and
+  is not stored in this repo) → an `IPQ5018#` prompt.  From there `bootipq` boots the signed
+  vendor image by hand.  (Do **not** expect `bootcmd`, `booti` or a UBI write of yours to
+  autoboot: `bootcmd` is ignored, and the `kernel` volume carries a rootfs signature block beside
+  the kernel's.)  Do **not** change `BOOTCONFIG` or rewrite the active stock slot.
 * **Stock failsafe** — start a normal boot and spam `f` during preinit: `root@(none):/#`.
   `/` is read-only here; mount what you need under `/tmp`:
 
@@ -85,6 +88,8 @@ mv /tmp/c/sysupgrade.tgz.new /tmp/c/sysupgrade.tgz && sync
 ```
 
 `stock/install.sh` does exactly this, verified and atomic, so re-running it is the easy answer.
+If the keeper lost its password file (`/configs/rootkeep.pw` missing), re-run `stock/install.sh`
+with the per-unit `ROOTKEEP_PW` exported (no default is shipped).
 
 ## 6. Mainline-side surprises
 
@@ -93,14 +98,20 @@ mv /tmp/c/sysupgrade.tgz.new /tmp/c/sysupgrade.tgz && sync
 * **It boots but has NO Ethernet (only `lo`)** — the hand-off DTB is vendor-flavoured: no
   `ipq5018-gmac-dwmac` probe, the PHY logs `failed to get and enable RX clock`, and an
   `mdio_…: deferred probe` line appears. Check with `sh tools/make-dtb.sh check <dtb>` and use
-  the shipped `kit/owrt_mem{.slotA,}.dtb` — **never a DTB recompiled from `owrt_mem.dts`**
-  (that source is the stale vendor tree: `ess-switch`/`nss-dp`, no `ethernet@`).
+  the shipped `kit/owrt_mem{.slotA,}.dtb` — **never a DTB recompiled from `owrt_mem.dts`**.
+* **It panics with no `root=` / cannot mount root** — wrong DTB for the slot.  On active-slot-B
+  units (`AAP321NK_R_3.0`) OpenWrt is in slot A and needs `kit/owrt_mem.slotA.dtb`
+  (`ubi.mtd=rootfs`); on active-slot-A units it is in slot B and needs `kit/owrt_mem.dtb`
+  (`ubi.mtd=rootfs_1`).  Re-run `stock/install.sh /tmp A|B` and check `sh stock/verify.sh`.
 * **`rootfs_data` will not mount in stock** — expected, it is zstd-formatted by mainline
   (`UBIFS error: compressor "zstd" is not compiled in`).  Mainline itself is fine.
 * **Want mainline's overlay gone** (fresh config): in mainline `ubirmvol` / reformat from
   `mount_root`'s first-boot path, or simply delete files under `/overlay/upper` and reboot.
 * **Editing mainline's `/etc` from stock is impossible** for the same zstd reason — do it from
   mainline, or use the vendor `cfg` volume for anything both sides must see.
+* **Hand-off aborts in `idu_guard`** — read `[guard]`/`[fire]` lines: not enough free RAM, child
+  pages in the target range, or a staging verify mismatch.  Reboot to quiet stock, re-copy the
+  kit (check `sh stock/verify.sh` hashes), and retry; do not bypass the guard.
 
 ## 7. Returning the unit to a plain vendor state
 
@@ -108,6 +119,9 @@ mv /tmp/c/sysupgrade.tgz.new /tmp/c/sysupgrade.tgz && sync
    `mainline/uninstall.sh` while in mainline.
 2. Confirm `fw_printenv bootargs` no longer carries `maxcpus=1` (the original is in
    `/configs/bootargs.orig`).
-3. Slot B still holds our OpenWrt; it is simply never booted.  To reclaim the space or reflash the
-   vendor's slot-B image, use U-Boot (`bootipq` boots slot A regardless) and the vendor's own
-   flashing path — this kit neither needs nor blocks it.
+3. The **inactive** slot still holds our OpenWrt; it is simply never booted.  On active-slot-B
+   units that is slot A (`mtd18`), on active-slot-A units slot B (`mtd19`).  To reclaim the space
+   or reflash the vendor's image there, use U-Boot or the vendor's own flashing path — this kit
+   neither needs nor blocks it.  Never write the active stock slot; on active-slot-B units the
+   active slot B still holds the original stock firmware untouched and keeps booting it once
+   disarmed.

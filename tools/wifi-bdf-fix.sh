@@ -17,9 +17,9 @@
 #     IPQ5018/bdwlan.b24  -> 2.4 GHz        qcn6122/bdwlan.b60 -> 5 GHz
 #
 # RUN ON THE UNIT, IN MAINLINE OPENWRT:
-#   scp -O tools/wifi-bdf-fix.sh root@192.168.1.1:/tmp/
-#   ssh root@192.168.1.1 'sh /tmp/wifi-bdf-fix.sh'
-#   ssh root@192.168.1.1 'reboot'        # REQUIRED - see below
+#   scp -O tools/wifi-bdf-fix.sh root@<unit-ip>:/tmp/
+#   ssh root@<unit-ip> 'sh /tmp/wifi-bdf-fix.sh'
+#   ssh root@<unit-ip> 'reboot'        # REQUIRED - see below
 #
 #   A reboot is required because ath11k reads the board file once, at driver probe;
 #   'wifi reload' does not re-fetch it.

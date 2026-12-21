@@ -6,7 +6,7 @@
 #
 # NEVER commit a filled-in copy and never bake it into an image or a factory.ubi:
 # the OpenWrt images ship only placeholder defaults, so an image can be handed to
-# anyone.  To survive a mtd19 reflash, put the same file at /mnt/cfg/odcpe.conf
+# anyone.  To survive a target-slot reflash, put the same file at /mnt/cfg/odcpe.conf
 # on the unit instead (the vendor "cfg" UBI volume, mounted at boot).
 #
 # With no identity installed the daemon stays idle and the WAN keeps its default
@@ -16,5 +16,5 @@ ODCPE_ENABLED=1
 ODCPE_SN=YOUR_IDU_SN
 ODCPE_WAN_MAC=aa:bb:cc:dd:ee:00
 ODCPE_CTRL_MAC=aa:bb:cc:dd:ee:01
-ODCPE_PPP_USER=YOUR_ACCOUNT_wifi@airtelbroadband.in
-ODCPE_PPP_PASS=YOUR_PASSWORD
+ODCPE_PPP_USER=YOUR_PPPOE_USER
+ODCPE_PPP_PASS=YOUR_PPPOE_PASSWORD

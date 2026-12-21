@@ -1,11 +1,17 @@
 /* kit/owrt_mem.dts — REFERENCE DUMP of the shipped kit/owrt_mem.dtb (slot B: ubi.mtd=rootfs_1).
- * Regenerated 2026-09-24 from the DTB the bench actually boots (md5 25788e43ac5bf3e1f62b84a7b0ebc047).
+ * Base dump regenerated 2026-09-24 from the DTB the bench boots (md5 25788e43ac5bf3e1f62b84a7b0ebc047).
+ * LED colours corrected 2026-12-17 (patched in place in the binary blob, not recompiled):
+ *   GPIO 12 power-ppp  -> power-blue (<3>) = physical blue, stock MESH_B / led_pwr_ppp -> sysfs blue:wan
+ *   GPIO 10 power-ephy -> power-red  (<1>) = physical red,  stock MESH_R / led_pwr_r   -> sysfs red:lan
+ *   GPIO 13 power-green = green (<2>), GPIO 30 power-white = white (<0>) — unchanged.
+ * Shipped LED-fixed blobs: slot B md5 5beeb22c4fa76433116f94cbf91af5cf (this dump),
+ *                           slot A md5 2a24e6293995ad92ec5e603e4a326ea6 (same tree, ubi.mtd=rootfs).
  * DO NOT RECOMPILE THIS FILE.  To re-point the bootargs, patch the BLOB:
  *     sh tools/make-dtb.sh slotA      # cp + fdtput -t s .../bootargs  (keeps every node)
  * The DTB must keep the MAINLINE ethernet nodes `ethernet@39c00000` / `ethernet@39d00000`.
  * If it carries only the vendor `ess-switch` / `nss-dp` nodes, the mainline kernel binds no
  * Ethernet at all (no ipq5018-gmac-dwmac probe; PHY "failed to get and enable RX clock";
- * ifconfig shows only `lo`).  See docs/RECOVERY.md and the K95 slot-A doc.
+ * ifconfig shows only `lo`).  See docs/RECOVERY.md and docs/INSTALL-slotA.md.
  */
 /dts-v1/;
 
@@ -1308,14 +1314,16 @@
 			gpios = <0x0b 0x0d 0x00>;
 		};
 
-		power-ppp {
-			color = <0x02>;
+		power-blue {
+			/* physical blue = stock MESH_B / led_pwr_ppp (GPIO 12) */
+			color = <0x03>;
 			function = "wan";
 			gpios = <0x0b 0x0c 0x00>;
 		};
 
-		power-ephy {
-			color = <0x02>;
+		power-red {
+			/* physical red = stock MESH_R / led_pwr_r (GPIO 10) */
+			color = <0x01>;
 			function = "lan";
 			gpios = <0x0b 0x0a 0x00>;
 		};

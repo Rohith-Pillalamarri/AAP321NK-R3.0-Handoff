@@ -5,21 +5,27 @@
 # account database, so a one-shot chpasswd would be undone.  Idempotent: no duplicate
 # iptables rules, bounded log.
 #
-#   scp stock/rootkeep.sh root@192.168.1.1:/configs/rootkeep.sh && chmod +x ...
+#   scp stock/rootkeep.sh root@<unit-ip>:/configs/rootkeep.sh && chmod +x ...
 #   echo '* * * * * /configs/rootkeep.sh' >> /etc/crontabs/root
 #
 # /configs is the vendor "cfg" UBI volume (mtd15) - the only writable place that survives a
 # reboot, and the one the vendor's restore_configs() reads sysupgrade.tgz from.
 #
-# NOTE: the file is mode 0600 on the bench unit; callers must test `-f`, not `-x`.
+# NOTE: the file is mode 0600 on some units; callers must test `-f`, not `-x`.
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
-# The password this keeps set on the STOCK side (the bench unit's).  Override it at install
-# time with ROOTKEEP_PW=... , or edit the line below.
-NEWROOTPW="${ROOTKEEP_PW:-Nok@123}"
+# The password this keeps set on the STOCK side.  No default is shipped: stock/install.sh stores
+# the value of ROOTKEEP_PW in /configs/rootkeep.pw (mode 0600), and that file is the normal
+# source here.  An exported ROOTKEEP_PW overrides it for a manual run.
+NEWROOTPW="${ROOTKEEP_PW:-}"
+if [ -z "$NEWROOTPW" ] && [ -r /configs/rootkeep.pw ]; then
+  NEWROOTPW=$(cat /configs/rootkeep.pw 2>/dev/null)
+fi
 CRONLINE='* * * * * /configs/rootkeep.sh'
 
-# 1. known root password
-echo "root:$NEWROOTPW" | chpasswd 2>/dev/null
+# 1. known root password (only if a per-unit password was provisioned)
+if [ -n "$NEWROOTPW" ]; then
+  echo "root:$NEWROOTPW" | chpasswd 2>/dev/null
+fi
 
 # 2. keep root login possible: drop pam_faillock (3-fail 5-min lockout, even root)
 #    and pam_access ("-:root EXCEPT (wheel):ALL" rejects root outright)

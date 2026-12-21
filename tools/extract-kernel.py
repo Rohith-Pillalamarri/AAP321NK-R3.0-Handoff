@@ -116,7 +116,7 @@ def main():
             'data=%d bytes' % len(p['data']) if 'data' in p else 'NO INLINE DATA'))
     if not cands:
         print('  (none - this FIT keeps its payloads out of line, e.g. the vendor volume;')
-        print('   only our own slot-B volume carries an inline arm64 Image)')
+        print('   only the OpenWrt target-slot volume carries an inline arm64 Image)')
 
     chosen = None
     cfgs = child(root, 'configurations')

@@ -7,7 +7,7 @@
 #                  if its libc has static libs)
 #   VEHICLE        pristine ptyconsole.ko pulled off the unit - only needed to rebuild
 #                  payload/pty_owrt2.ko (the shipped one is already spliced):
-#                    scp -O root@192.168.1.1:$(ssh root@192.168.1.1 'ls /lib/modules/*/ptyconsole.ko') \
+#                    scp -O root@<unit-ip>:$(ssh root@<unit-ip> 'ls /lib/modules/*/ptyconsole.ko') \
 #                        /tmp/ptyconsole.ko
 set -eu
 CC=${CROSS_COMPILE:-}gcc
@@ -17,6 +17,10 @@ OC=${CROSS_COMPILE:-}objcopy
 echo "== idu_tool =="
 $CC -O2 -static -o kit/idu_tool kit/idu_tool.c
 file kit/idu_tool | sed 's/^/   /'
+
+echo "== idu_guard =="
+$CC -O2 -static -o kit/idu_guard kit/idu_guard.c
+file kit/idu_guard | sed 's/^/   /'
 
 echo "== payloads =="
 $AS -o /tmp/pj_owrt2.o payload/pj_owrt2.s
@@ -33,5 +37,5 @@ else
 fi
 
 echo "== md5s =="
-md5sum kit/idu_tool payload/pj_owrt2.bin payload/pty_owrt2.ko | sed 's/^/   /'
-echo "   (stock/verify.sh has the shipped expectations baked in - update it after a rebuild)"
+md5sum kit/idu_tool kit/idu_guard payload/pj_owrt2.bin payload/pty_owrt2.ko | sed 's/^/   /'
+echo "   (stock/verify.sh and MANIFEST.md5 have the shipped expectations baked in - update them after a rebuild)"

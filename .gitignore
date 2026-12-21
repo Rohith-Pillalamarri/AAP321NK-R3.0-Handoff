@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 kit/owrt_Image
 identity/odcpe.conf
+# local-only extraction/backup artifacts (never commit)
+/ptyconsole.stock.ko
+/*.kvol.bin

@@ -11,11 +11,13 @@ power. It is not your configuration, and no `txpower` setting can override it.
 
 ## 1. Check whether you have it
 
-SSH to the unit (`root@192.168.1.1`, no password on a fresh install) and run:
+SSH to the unit on the mainline side (for example `UNIT=root@<unit-ip>`, using the mainline
+credentials configured in your OpenWrt image/overlay — no default password is shipped in this
+repo) and run:
 
 ```sh
-iwinfo phy1-ap0 info | grep Tx-Power     # 5 GHz
-iwinfo phy0-ap0 info | grep Tx-Power     # 2.4 GHz
+ssh "$UNIT" 'iwinfo phy1-ap0 info | grep Tx-Power'     # 5 GHz
+ssh "$UNIT" 'iwinfo phy0-ap0 info | grep Tx-Power'     # 2.4 GHz
 ```
 
 | reading | meaning |
@@ -26,8 +28,7 @@ iwinfo phy0-ap0 info | grep Tx-Power     # 2.4 GHz
 If an interface is missing, that radio is still disabled — enable it and retry:
 
 ```sh
-uci set wireless.radio1.disabled=0; uci set wireless.default_radio1.disabled=0
-uci commit wireless; wifi reload
+ssh "$UNIT" 'uci set wireless.radio1.disabled=0; uci set wireless.default_radio1.disabled=0; uci commit wireless; wifi reload'
 ```
 
 > The stock image ships both radios **disabled**, so on a fresh install there is no WiFi at all
@@ -40,8 +41,9 @@ volume on the other slot**. The script pulls them from there and installs them �
 download anything, and it does not need the internet.
 
 ```sh
-scp -O tools/wifi-bdf-fix.sh root@192.168.1.1:/tmp/
-ssh root@192.168.1.1 'sh /tmp/wifi-bdf-fix.sh'
+UNIT=root@<unit-ip>
+scp -O tools/wifi-bdf-fix.sh "$UNIT":/tmp/
+ssh "$UNIT" 'sh /tmp/wifi-bdf-fix.sh'
 ```
 
 Expected output ends with `[ok]` lines and a reminder to reboot:
@@ -57,7 +59,7 @@ Expected output ends with `[ok]` lines and a reminder to reboot:
 Then **reboot — this is required**:
 
 ```sh
-ssh root@192.168.1.1 'reboot'
+ssh "$UNIT" 'reboot'
 ```
 
 `wifi reload` is **not** enough: the driver reads the board file once, when it probes the radio
@@ -68,8 +70,8 @@ at boot.
 After the unit is back (it boots stock first, then hands off to OpenWrt — give it ~3 minutes):
 
 ```sh
-iwinfo phy1-ap0 info | grep Tx-Power     # want 30 dBm (was 22)
-iwinfo phy0-ap0 info | grep Tx-Power     # want 30 dBm (was 27)
+ssh "$UNIT" 'iwinfo phy1-ap0 info | grep Tx-Power'     # want 30 dBm (was 22)
+ssh "$UNIT" 'iwinfo phy0-ap0 info | grep Tx-Power'     # want 30 dBm (was 27)
 ```
 
 That is **+8 dB on 5 GHz — about 6× the radiated power**, and 2× on 2.4 GHz. Range should now
